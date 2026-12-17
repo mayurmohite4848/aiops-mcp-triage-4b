@@ -8,6 +8,12 @@ Enterprise operations teams often cannot send raw production logs, CVE reports, 
 - **Deterministic FastMCP Tool Calling:** Selects from 8 typed enterprise diagnostic & remediation MCP tools (`query_itsm_kb`, `fetch_service_logs`, `inspect_k8s_pod`, `run_db_diagnostics`, `assess_change_risk`, `restart_service_pod`, `apply_cve_patch_playbook`, `failover_db_replica`) with required arguments.
 - **Safety Guardrail Alignment:** Enforces `requires_human_approval=true` for all state-changing/destructive playbooks while permitting autonomous read-only diagnostic calls.
 
+## Released Artifacts & Training Summary
+- **Hugging Face Model (LoRA Adapter):** [free4848/qwen3.5-4b-aiops-mcp-triage](https://huggingface.co/free4848/qwen3.5-4b-aiops-mcp-triage)
+- **Hugging Face Dataset:** [free4848/aiops-itsm-mcp-triage-dataset](https://huggingface.co/datasets/free4848/aiops-itsm-mcp-triage-dataset)
+- **Training Platform:** Adaption Labs AutoScientist (`run_id`: `a89d61de-7f9f-4bfa-a69d-79e46bd21527`, `Qwen/Qwen3.5-4B`, LoRA SFT `r=16, alpha=32`, 3 optimization iterations)
+- **Training Loss Progression (Best Iteration):** Train loss `0.8098 → 0.5859`; Eval loss `0.6686 → 0.5725`; AutoScientist Win Rate `0.4452 → 0.5377`
+
 ## Leakage-Free Dataset Design
 - **Train Split:** 1,200 curated examples (`data/splits/train.jsonl`)
 - **Validation Split:** 120 examples (`data/splits/val.jsonl`)

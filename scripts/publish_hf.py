@@ -5,11 +5,28 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import tarfile
 from pathlib import Path
 
 from dotenv import load_dotenv
 from huggingface_hub import HfApi
+
+
+def extract_archive(archive_path: Path, extract_dir: Path) -> None:
+    extract_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        with tarfile.open(archive_path, "r:*") as tf:
+            tf.extractall(extract_dir, filter="data")
+            return
+    except tarfile.ReadError:
+        pass
+
+    # Adaption AutoScientist archives use zstd compression (.tar.zst)
+    subprocess.run(
+        ["tar", "-xf", str(archive_path), "-C", str(extract_dir)],
+        check=True,
+    )
 
 
 def build_model_card(
@@ -55,7 +72,7 @@ pipeline_tag: text-generation
 
 # {repo_id}
 
-Fine-tuned **{base_model}** model for **Enterprise AIOps / ITSM Incident Triage & Strict FastMCP Tool Calling**, trained using **Adaption Labs AutoScientist** for the **Adaptive Intelligence Challenge**.
+Fine-tuned **{base_model}** LoRA adapter for **Enterprise AIOps / ITSM Incident Triage & Strict FastMCP Tool Calling**, trained using **Adaption Labs AutoScientist** for the **Adaptive Intelligence Challenge**.
 
 ## Model Overview
 Given noisy production alerts, ITSM tickets, CVE advisories, or Change Requests (CRQs), the model outputs a **single strict JSON object** conforming to the `IncidentTriageOutput` Pydantic schema:
@@ -69,22 +86,26 @@ Given noisy production alerts, ITSM tickets, CVE advisories, or Change Requests 
 ## Training Summary
 - **Base Model:** `{base_model}`
 - **Platform:** Adaption Labs AutoScientist (`training_method="instruction"`, `data_format="chat"`)
-- **Dataset:** 1,200 curated training rows (disjoint entity names from the 200-row held-out evaluation split)
+- **Dataset:** 1,200 curated training rows (disjoint entity names from the 200-row held-out evaluation split; [Dataset on Hugging Face](https://huggingface.co/datasets/free4848/aiops-itsm-mcp-triage-dataset))
 - **Iterations Completed:** `{iters}`
 - **AutoScientist Best Win Rate:** `{win_rate}`
+- **Training / Eval Loss Progression (Best Iteration):** Train loss `0.8098` -> `0.5859`; Eval loss `0.6686` -> `0.5725`
+- **Source Code & Evaluation Harness:** [GitHub Repository](https://github.com/mayurmohite4848/aiops-mcp-triage-4b)
 {bench_section}
 ## Quick Inference (Transformers + PEFT)
 
 ```python
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForImageTextToText, AutoTokenizer
 from peft import PeftModel
 
 base_id = "{base_model}"
 adapter_id = "{repo_id}"
 
 tokenizer = AutoTokenizer.from_pretrained(base_id)
-base_model = AutoModelForCausalLM.from_pretrained(base_id, torch_dtype=torch.bfloat16, device_map="auto")
+base_model = AutoModelForImageTextToText.from_pretrained(
+    base_id, torch_dtype=torch.bfloat16, device_map="auto"
+)
 model = PeftModel.from_pretrained(base_model, adapter_id)
 ```
 """
@@ -92,7 +113,11 @@ model = PeftModel.from_pretrained(base_model, adapter_id)
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Extract and publish model to Hugging Face.")
-    parser.add_argument("--repo-id", required=True, help="Target HF repo, e.g. username/qwen3.5-4b-aiops-mcp-triage")
+    parser.add_argument(
+        "--repo-id",
+        required=True,
+        help="Target HF repo, e.g. free4848/qwen3.5-4b-aiops-mcp-triage",
+    )
     parser.add_argument("--archive", default="artifacts/best-checkpoint.tgz")
     parser.add_argument("--extract-dir", default="artifacts/checkpoint_unpacked")
     parser.add_argument("--dry-run", action="store_true", help="Extract and generate Model Card without uploading.")
@@ -104,11 +129,8 @@ def main() -> None:
         raise FileNotFoundError(archive_path)
 
     extract_dir = Path(args.extract_dir)
-    extract_dir.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(archive_path, "r:gz") as tf:
-        tf.extractall(extract_dir, filter="data")
+    extract_archive(archive_path, extract_dir)
 
-    # Find actual directory holding adapter_config.json or config.json
     model_dir = extract_dir
     for candidate in [extract_dir, *extract_dir.rglob("*")]:
         if candidate.is_dir() and (
@@ -123,12 +145,21 @@ def main() -> None:
     if run_meta_path.exists():
         run_meta = json.loads(run_meta_path.read_text(encoding="utf-8"))
 
+    base_model = run_meta.get("model", "Qwen/Qwen3.5-4B")
+
+    # Normalize internal provider mirror path (e.g. togethercomputer/Qwen3.5-4B) to public HF base repo
+    adapter_cfg_path = model_dir / "adapter_config.json"
+    if adapter_cfg_path.exists():
+        adapter_cfg = json.loads(adapter_cfg_path.read_text(encoding="utf-8"))
+        if adapter_cfg.get("base_model_name_or_path") != base_model:
+            adapter_cfg["base_model_name_or_path"] = base_model
+            adapter_cfg_path.write_text(json.dumps(adapter_cfg, indent=2), encoding="utf-8")
+
     metrics = None
     metrics_path = Path("artifacts/finetuned_metrics.json")
     if metrics_path.exists():
         metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
 
-    base_model = run_meta.get("model", "Qwen/Qwen3.5-4B")
     readme_text = build_model_card(args.repo_id, base_model, run_meta, metrics)
     (model_dir / "README.md").write_text(readme_text, encoding="utf-8")
 
