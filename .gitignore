@@ -1,0 +1,24 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Artifacts & large checkpoints
+artifacts/
+checkpoints/
+*.tgz
+*.tar.gz
+*.safetensors
+*.bin
+data/raw/
+data/cache/
+wandb/
+.DS_Store

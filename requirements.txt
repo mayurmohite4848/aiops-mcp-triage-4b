@@ -1,0 +1,7 @@
+adaption
+python-dotenv
+pydantic>=2.7
+huggingface_hub>=0.25
+datasets>=2.20
+scikit-learn>=1.5
+tqdm
