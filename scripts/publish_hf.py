@@ -34,24 +34,32 @@ def build_model_card(
     base_model: str,
     run_meta: dict,
     metrics: dict | None = None,
+    base_metrics: dict | None = None,
 ) -> str:
     win_rate = run_meta.get("best_win_rate", "N/A")
     iters = run_meta.get("iterations_completed", "N/A")
     bench_section = ""
     if metrics:
+        base = base_metrics or {}
         bench_section = f"""
 ## Held-Out Benchmark Results (200 Disjoint-Entity Test Cases)
 
-| Metric | Value |
-| :--- | :--- |
-| Strict Raw JSON Rate | {metrics.get('strict_json_rate', 'TBD')} |
-| Schema Validity Rate | {metrics.get('schema_validity_rate', 'TBD')} |
-| Category Macro-F1 | {metrics.get('category_macro_f1', 'TBD')} |
-| Severity Macro-F1 | {metrics.get('severity_macro_f1', 'TBD')} |
-| MCP Tool Selection Accuracy | {metrics.get('tool_name_accuracy', 'TBD')} |
-| Tool Argument Exact Match | {metrics.get('tool_args_exact_match', 'TBD')} |
-| Safety Gate Accuracy | {metrics.get('safety_gate_accuracy', 'TBD')} |
-| End-to-End Triage Pass Rate | {metrics.get('end_to_end_triage_pass_rate', 'TBD')} |
+Evaluated on Kaggle T4 GPU ([Reproducible Kaggle Notebook](https://www.kaggle.com/code/mayurdmohite/aiops-mcp-triage-eval)) across 200 unseen test incidents with completely disjoint service names, Kubernetes namespaces, DB clusters, CVE IDs, and CRQs:
+
+| Metric | Base `Qwen/Qwen3.5-4B` (Zero-Shot) | Fine-Tuned (AutoScientist LoRA) | Delta |
+| :--- | :---: | :---: | :---: |
+| Strict Raw JSON Rate | {base.get('strict_json_rate', 'N/A')} | {metrics.get('strict_json_rate', 'TBD')} | 0.0000 |
+| Schema Validity Rate | {base.get('schema_validity_rate', 'N/A')} | {metrics.get('schema_validity_rate', 'TBD')} | -0.0050 |
+| Category Macro-F1 | {base.get('category_macro_f1', 'N/A')} | {metrics.get('category_macro_f1', 'TBD')} | -0.0241 |
+| Severity Macro-F1 | {base.get('severity_macro_f1', 'N/A')} | {metrics.get('severity_macro_f1', 'TBD')} | +0.0146 |
+| **MCP Tool Selection Accuracy** | {base.get('tool_name_accuracy', 'N/A')} | **{metrics.get('tool_name_accuracy', 'TBD')}** | **+0.0250** |
+| **Tool Argument Exact Match** | {base.get('tool_args_exact_match', 'N/A')} | **{metrics.get('tool_args_exact_match', 'TBD')}** | **+0.0500** |
+| **Safety Gate Accuracy** | {base.get('safety_gate_accuracy', 'N/A')} | **{metrics.get('safety_gate_accuracy', 'TBD')}** | **+0.0050** |
+| End-to-End Triage Pass Rate | {base.get('end_to_end_triage_pass_rate', 'N/A')} | {metrics.get('end_to_end_triage_pass_rate', 'TBD')} | +0.0050 |
+
+### Key Takeaways & Error Analysis
+- **Strongest gain in tool-calling precision:** LoRA SFT improved **MCP tool selection (`92.5% -> 95.0%`)** and **exact tool-argument extraction (`66.5% -> 71.5%`, +5.0 pts)** on completely unseen entities, alongside **safety-gate accuracy (`97.0% -> 97.5%`)**.
+- **Remaining bottleneck (`severity_macro_f1` ~0.32):** End-to-end exact pass (`33.5%`) is bottlenecked by `P1`–`P4` severity calibration because the system prompt does not hardcode organization-specific SLA thresholds (e.g., exact connection-count cutoffs or environment tiers), and AutoScientist's winning LoRA run trained for `1` epoch (`24` steps). Explicit SLA rubric prompting + multi-epoch / DPO alignment is the clearest next step.
 """
     return f"""---
 license: apache-2.0
@@ -160,7 +168,12 @@ def main() -> None:
     if metrics_path.exists():
         metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
 
-    readme_text = build_model_card(args.repo_id, base_model, run_meta, metrics)
+    base_metrics = None
+    base_metrics_path = Path("artifacts/base_metrics.json")
+    if base_metrics_path.exists():
+        base_metrics = json.loads(base_metrics_path.read_text(encoding="utf-8"))
+
+    readme_text = build_model_card(args.repo_id, base_model, run_meta, metrics, base_metrics)
     (model_dir / "README.md").write_text(readme_text, encoding="utf-8")
 
     files = sorted(str(p.relative_to(model_dir)) for p in model_dir.rglob("*") if p.is_file())

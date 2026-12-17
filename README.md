@@ -11,8 +11,26 @@ Enterprise operations teams often cannot send raw production logs, CVE reports, 
 ## Released Artifacts & Training Summary
 - **Hugging Face Model (LoRA Adapter):** [free4848/qwen3.5-4b-aiops-mcp-triage](https://huggingface.co/free4848/qwen3.5-4b-aiops-mcp-triage)
 - **Hugging Face Dataset:** [free4848/aiops-itsm-mcp-triage-dataset](https://huggingface.co/datasets/free4848/aiops-itsm-mcp-triage-dataset)
+- **Kaggle Evaluation Notebook:** [aiops_mcp_triage_eval](https://www.kaggle.com/code/mayurdmohite/aiops-mcp-triage-eval)
 - **Training Platform:** Adaption Labs AutoScientist (`run_id`: `a89d61de-7f9f-4bfa-a69d-79e46bd21527`, `Qwen/Qwen3.5-4B`, LoRA SFT `r=16, alpha=32`, 3 optimization iterations)
 - **Training Loss Progression (Best Iteration):** Train loss `0.8098 → 0.5859`; Eval loss `0.6686 → 0.5725`; AutoScientist Win Rate `0.4452 → 0.5377`
+
+## Held-Out Benchmark Results (n=200 Disjoint-Entity Test Cases, Kaggle T4)
+
+| Metric | Base `Qwen/Qwen3.5-4B` | Fine-Tuned (AutoScientist LoRA) | Delta |
+| :--- | :---: | :---: | :---: |
+| Strict Raw JSON Rate | `1.000` (100.0%) | `1.000` (100.0%) | `0.0%` |
+| Schema Validity Rate | `0.985` (98.5%) | `0.980` (98.0%) | `-0.5%` |
+| Category Macro-F1 | `0.8518` | `0.8277` | `-0.0241` |
+| Severity Macro-F1 | `0.3020` | `0.3166` | `+0.0146` |
+| **MCP Tool Selection Accuracy** | `0.9250` (92.5%) | **`0.9500` (95.0%)** | **`+2.5%`** |
+| **Tool Argument Exact Match** | `0.6650` (66.5%) | **`0.7150` (71.5%)** | **`+5.0%`** |
+| **Safety Gate Accuracy** | `0.9700` (97.0%) | **`0.9750` (97.5%)** | **`+0.5%`** |
+| End-to-End Triage Pass Rate | `0.3300` (33.0%) | `0.3350` (33.5%) | `+0.5%` |
+
+**Engineering Takeaways:**
+- Fine-tuning produced its largest gains on **MCP tool-argument exact match (+5.0%)** and **tool selection accuracy (+2.5%)** even on completely unseen service/cluster/CVE entities, while maintaining **100% strict JSON** and **97.5% safety-gate accuracy**.
+- End-to-end exact match (`33.5%`) remained capped by **severity calibration (`0.3166` Macro-F1)** because org-specific `P1`–`P4` SLA thresholds weren't hardcoded in the system prompt and the winning LoRA run trained for 1 epoch (`24` steps). Adding explicit SLA rubrics and DPO alignment is the next targeted improvement.
 
 ## Leakage-Free Dataset Design
 - **Train Split:** 1,200 curated examples (`data/splits/train.jsonl`)
