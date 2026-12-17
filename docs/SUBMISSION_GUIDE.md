@@ -24,7 +24,7 @@
 > Check out the open weights, dataset, and reproducible benchmark:
 > - Hugging Face Model: `https://huggingface.co/free4848/qwen3.5-4b-aiops-mcp-triage`
 > - Kaggle Dataset & Eval Notebook: `<KAGGLE_LINK>`
-> - GitHub Repo: `<GITHUB_LINK>`
+> - GitHub Repo: `https://github.com/mayurmohite4848/aiops-mcp-triage-4b`
 >
 > #AIEngineer #AIOps #MCP #SmallLanguageModels #OpenWeights #FineTuning #AdaptionLabs #HackCulture
 
