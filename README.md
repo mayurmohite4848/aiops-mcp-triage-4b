@@ -17,6 +17,8 @@ Enterprise operations teams often cannot send raw production logs, CVE reports, 
 
 ## Held-Out Benchmark Results (n=200 Disjoint-Entity Test Cases, Kaggle T4)
 
+![Held-Out Enterprise AIOps / FastMCP Benchmark](benchmark_comparison.png)
+
 | Metric | Base `Qwen/Qwen3.5-4B` | Fine-Tuned (AutoScientist LoRA) | Delta |
 | :--- | :---: | :---: | :---: |
 | Strict Raw JSON Rate | `1.000` (100.0%) | `1.000` (100.0%) | `0.0%` |

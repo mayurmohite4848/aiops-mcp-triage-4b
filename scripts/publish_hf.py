@@ -46,6 +46,8 @@ def build_model_card(
 
 Evaluated on Kaggle T4 GPU ([Reproducible Kaggle Notebook](https://www.kaggle.com/code/mayurdmohite/aiops-mcp-triage-eval)) across 200 unseen test incidents with completely disjoint service names, Kubernetes namespaces, DB clusters, CVE IDs, and CRQs:
 
+![Held-Out Enterprise AIOps / FastMCP Benchmark](benchmark_comparison.png)
+
 | Metric | Base `Qwen/Qwen3.5-4B` (Zero-Shot) | Fine-Tuned (AutoScientist LoRA) | Delta |
 | :--- | :---: | :---: | :---: |
 | Strict Raw JSON Rate | {base.get('strict_json_rate', 'N/A')} | {metrics.get('strict_json_rate', 'TBD')} | 0.0000 |
@@ -175,6 +177,10 @@ def main() -> None:
 
     readme_text = build_model_card(args.repo_id, base_model, run_meta, metrics, base_metrics)
     (model_dir / "README.md").write_text(readme_text, encoding="utf-8")
+
+    chart_path = Path("benchmark_comparison.png")
+    if chart_path.exists():
+        (model_dir / "benchmark_comparison.png").write_bytes(chart_path.read_bytes())
 
     files = sorted(str(p.relative_to(model_dir)) for p in model_dir.rglob("*") if p.is_file())
     print(f"Prepared model directory: {model_dir}")
